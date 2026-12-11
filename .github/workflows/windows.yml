@@ -1,0 +1,38 @@
+name: Windows build
+on:
+  workflow_dispatch:
+  push:
+    paths: ['windows.cs', 'windows.ico', '.github/workflows/windows.yml']
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        shell: pwsh
+        run: |
+          & "C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:winexe /optimize+ /win32icon:windows.ico "/out:Auction Macro.exe" /r:System.Windows.Forms.dll /r:System.Drawing.dll windows.cs
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+      - name: Check it opens
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath ".\Auction Macro.exe" -PassThru
+          Start-Sleep 5
+          $p.Refresh()
+          if ($p.HasExited) { Write-Error "the app closed by itself"; exit 1 }
+          "window title: " + $p.MainWindowTitle
+          Stop-Process -Id $p.Id -Force
+      - name: Zip
+        shell: pwsh
+        run: Compress-Archive -Path "Auction Macro.exe" -DestinationPath auction-macro-windows.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: auction-macro-windows
+          path: auction-macro-windows.zip
+      - name: Add to the release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload v1.1 auction-macro-windows.zip --clobber
