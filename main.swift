@@ -91,6 +91,12 @@ let shotURL = folder.appendingPathComponent("last-screen.png")
 
 // ---------- where things are (screen points, 1920 x 1080) ----------
 let screenW = 1920, screenH = 1080
+// Other screen sizes (owner 2026-12-11, asked for 1440p): every position below was measured on 1920 x 1080, and
+// each click is stretched to the real screen size. 2560 x 1440 gives 1.333. NOT tested on a real 1440p screen:
+// it assumes the game draws its window in the same proportions there.
+let mainBounds = CGDisplayBounds(CGMainDisplayID())
+let scaleX = mainBounds.width / CGFloat(screenW), scaleY = mainBounds.height / CGFloat(screenH)
+func onScreen(_ p: CGPoint) -> CGPoint { CGPoint(x: p.x * scaleX, y: p.y * scaleY) }
 func slotPoint(_ n: Int) -> CGPoint {
     let c = (n - 1) % 6, r = (n - 1) / 6
     return CGPoint(x: 267 + 138 * c, y: 338 + Int(138.5 * Double(r)))
@@ -118,6 +124,7 @@ stamp.dateFormat = "HH:mm:ss"
 func log(_ s: String) {
     let line = "\(stamp.string(from: Date())) \(s)\n"
     FileHandle.standardOutput.write(line.data(using: .utf8)!)
+    if CommandLine.arguments.contains("--no-log") { return }   // the window app uses this: no log file
     if let h = try? FileHandle(forWritingTo: logURL) {
         h.seekToEndOfFile(); h.write(line.data(using: .utf8)!); try? h.close()
     } else {
@@ -193,6 +200,7 @@ func moveTo(_ target: CGPoint) throws {
     pause(rnd(0.02, 0.03))
 }
 func click(_ at: CGPoint, spread: CGFloat = 7) throws {
+    let at = onScreen(at), spread = spread * min(scaleX, scaleY)
     let target = CGPoint(x: at.x + CGFloat.random(in: -spread...spread), y: at.y + CGFloat.random(in: -spread...spread))
     try moveTo(target)
     try guardUser()
@@ -214,6 +222,7 @@ func key(_ code: CGKeyCode, command: Bool = false) throws {
 }
 // Double click a text box: the game selects all the text in it, so typing replaces it (owner 2026-12-11).
 func doubleClick(_ at: CGPoint, spread: CGFloat = 7) throws {
+    let at = onScreen(at), spread = spread * min(scaleX, scaleY)
     let target = CGPoint(x: at.x + CGFloat.random(in: -spread...spread), y: at.y + CGFloat.random(in: -spread...spread))
     try moveTo(target)
     for n in 1...2 {
