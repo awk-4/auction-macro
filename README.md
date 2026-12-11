@@ -1,12 +1,15 @@
 # Auction Macro
 
-A small Mac app that repeats the "put an item up for auction" steps in a Roblox game's Auction House until it gets in or you stop it.
+A small app for Mac and Windows that repeats the "put an item up for auction" steps in a Roblox game's Auction House until it gets in or you stop it.
 Made for Roblox in full screen. Measured on 1920 x 1080; other screen sizes are scaled from that.
 
 ## Download
 
-Get `auction-macro-mac.zip` from Releases, unzip it and open `Auction Macro.app`.
+**Mac:** get `auction-macro-mac.zip` from Releases, unzip it and open `Auction Macro.app`.
 The first time, right-click the app and choose Open, then allow it in System Settings > Privacy & Security > Accessibility.
+
+**Windows:** get `auction-macro-windows.zip` from Releases, unzip it and open `Auction Macro.exe`.
+If Windows shows "Windows protected your PC", click More info, then Run anyway.
 
 ## Use
 
@@ -19,7 +22,8 @@ It only clicks while Roblox is the front app.
 
 ## Files
 
-- `ui.swift`: the window
-- `main.swift`: the macro (`auction-lister`)
+- `windows.cs`: the Windows version (window and macro in one file), built by `.github/workflows/windows.yml`
+- `ui.swift`: the Mac window
+- `main.swift`: the Mac macro (`auction-lister`)
 - `build-app.sh`: builds `Auction Macro.app` for Apple-chip and Intel Macs
 - `AppIcon.icns`: the icon
