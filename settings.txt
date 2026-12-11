@@ -1,0 +1,5 @@
+slot=2
+start=600000
+buy=800000
+minutes=15
+running=on
