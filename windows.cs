@@ -58,6 +58,7 @@ static class Native
     [DllImport("user32.dll")] public static extern IntPtr CallNextHookEx(IntPtr hook, int code, IntPtr wParam, IntPtr lParam);
     [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr window);
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr GetModuleHandle(string name);
+    [DllImport("dwmapi.dll")] public static extern int DwmSetWindowAttribute(IntPtr window, int what, ref int value, int size);
 
     // Is the Roblox game (not Studio) the window in front?
     public static bool RobloxInFront()
@@ -280,6 +281,34 @@ static class Macro
 }
 
 // ---------- the window ----------
+// Always dark, with the colours of the Mac window.
+static class Dark
+{
+    public static readonly Color Back = Color.FromArgb(41, 41, 40), Box = Color.FromArgb(54, 55, 51);
+    public static readonly Color Words = Color.FromArgb(223, 223, 222), Dim = Color.FromArgb(160, 160, 158);
+}
+
+// Windows draws its own buttons light, so this one draws itself.
+class DarkButton : Button
+{
+    bool over = false, down = false;
+    public DarkButton() { SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer, true); }
+    protected override void OnMouseEnter(EventArgs e) { over = true; Invalidate(); base.OnMouseEnter(e); }
+    protected override void OnMouseLeave(EventArgs e) { over = false; Invalidate(); base.OnMouseLeave(e); }
+    protected override void OnMouseDown(MouseEventArgs e) { down = true; Invalidate(); base.OnMouseDown(e); }
+    protected override void OnMouseUp(MouseEventArgs e) { down = false; Invalidate(); base.OnMouseUp(e); }
+    protected override void OnEnabledChanged(EventArgs e) { over = down = false; Invalidate(); base.OnEnabledChanged(e); }
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        int shade = !Enabled ? 62 : down ? 80 : over ? 116 : 100;
+        e.Graphics.Clear(Color.FromArgb(shade, shade, shade));
+        if (Focused && ShowFocusCues)
+            using (Pen p = new Pen(Dark.Words)) e.Graphics.DrawRectangle(p, 1, 1, Width - 3, Height - 3);
+        TextRenderer.DrawText(e.Graphics, Text, Font, ClientRectangle, Enabled ? Color.White : Color.FromArgb(125, 125, 125),
+            TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine);
+    }
+}
+
 class MainForm : Form
 {
     TextBox slotBox, startBox, buyBox, minutesBox;
@@ -313,6 +342,9 @@ class MainForm : Form
         box.Width = 140;
         box.Text = value;
         box.MaxLength = 12;
+        box.BackColor = Dark.Box;
+        box.ForeColor = Dark.Words;
+        box.BorderStyle = BorderStyle.FixedSingle;
         box.KeyPress += delegate(object s, KeyPressEventArgs e)
         {
             if (!char.IsControl(e.KeyChar) && !char.IsDigit(e.KeyChar)) e.Handled = true;   // digits only
@@ -324,7 +356,7 @@ class MainForm : Form
 
     Button AddButton(string text, int x, int y, EventHandler click)
     {
-        Button b = new Button();
+        Button b = new DarkButton();
         b.Text = text;
         b.Location = new Point(x, y);
         b.Size = new Size(90, 30);
@@ -337,6 +369,8 @@ class MainForm : Form
     {
         theForm = this;
         Text = "Auction Macro";
+        BackColor = Dark.Back;
+        ForeColor = Dark.Words;
         Font = SystemFonts.MessageBoxFont;
         AutoScaleDimensions = new SizeF(96F, 96F);
         AutoScaleMode = AutoScaleMode.Dpi;
@@ -369,7 +403,7 @@ class MainForm : Form
         minutesBox = AddRow("Minutes", 125, minutes);
         Label hint = new Label();
         hint.Text = "0 = no buy now";
-        hint.ForeColor = SystemColors.GrayText;
+        hint.ForeColor = Dark.Dim;
         hint.AutoSize = true;
         hint.Location = new Point(300, 93);
         Controls.Add(hint);
@@ -381,6 +415,7 @@ class MainForm : Form
 
         Label help = new Label();
         help.Text = "In Roblox, open the Auction House Sell tab, press ' or Start to start, Backspace or Stop to stop.";
+        help.ForeColor = Dark.Dim;
         help.Location = new Point(20, 210);
         help.Size = new Size(425, 50);
         Controls.Add(help);
@@ -404,6 +439,14 @@ class MainForm : Form
         loading = false;
         RefreshButtons();
         InstallHook();
+    }
+
+    // the title bar too (Windows 10 and 11; older ones keep theirs)
+    protected override void OnHandleCreated(EventArgs e)
+    {
+        base.OnHandleCreated(e);
+        int yes = 1;
+        try { if (Native.DwmSetWindowAttribute(Handle, 20, ref yes, 4) != 0) Native.DwmSetWindowAttribute(Handle, 19, ref yes, 4); } catch { }
     }
 
     void Save()
