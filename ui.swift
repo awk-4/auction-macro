@@ -158,7 +158,7 @@ final class App: NSObject, NSApplicationDelegate, NSTextFieldDelegate, NSWindowD
         p.arguments = ["--slot", slot.stringValue, "--start", start.stringValue,
                        "--buy", buy.stringValue.isEmpty ? "0" : buy.stringValue,
                        "--minutes", length.stringValue,
-                       "--tries", "300", "--max-minutes", "45", "--wait", "1", "--no-log"]
+                       "--tries", "1000000000", "--max-minutes", "1000000000", "--wait", "1", "--no-log"]
         p.standardOutput = FileHandle.nullDevice
         p.standardError = FileHandle.nullDevice
         do { try p.run(); lister = p } catch { status.stringValue = "Could not start: \(error.localizedDescription)" }

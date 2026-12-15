@@ -238,6 +238,15 @@ static class Macro
         Pause(1.5);                      // the game answers and clears the form
     }
 
+    // Every 15 minutes: close the Auction House and open it again on the Sell tab (the game's servers reset sometimes).
+    static void Reopen()
+    {
+        Click(1727, 88, 8);   Pause(Rnd(1.0, 1.3));    // red X
+        Click(74, 778, 12);   Pause(Rnd(1.0, 1.3));    // MORE
+        Click(789, 707, 25);  Pause(Rnd(1.2, 1.5));    // AUCTION HOUSE
+        Click(504, 189, 15);  Pause(Rnd(1.0, 1.3));    // SELL tab
+    }
+
     public static void Run(int slot, string start, string buy, int minutes)
     {
         screenW = Native.GetSystemMetrics(0);
@@ -249,10 +258,12 @@ static class Macro
             if (!WaitForRoblox()) return;
             Stopwatch began = Stopwatch.StartNew();
             int tries = 0;
-            while (tries < 300 && began.Elapsed.TotalMinutes < 45)
+            Stopwatch sinceReopen = Stopwatch.StartNew();
+            while (true)    // no limit: it runs until Backspace
             {
                 try
                 {
+                    if (sinceReopen.Elapsed.TotalMinutes >= 15) { Reopen(); sinceReopen.Restart(); }
                     OneTry(slot, start, buy, minutes);
                     tries++;
                 }

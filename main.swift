@@ -78,6 +78,8 @@ if let v = take("--minutes"), let n = Int(v) { minutes = n }
 if let v = take("--spam"), let n = Double(v) { spamSeconds = n }
 if let v = take("--after"), let n = Double(v) { blindWait = n }
 if let v = take("--tries"), let n = Int(v) { maxTries = n }
+var reopenOnly = false      // --reopen-only: close and open the Auction House once, list nothing
+if args.contains("--reopen-only") { reopenOnly = true; args.removeAll { $0 == "--reopen-only" } }
 if let v = take("--max-minutes"), let n = Double(v) { maxRunMinutes = n }
 once = args.contains("--once")
 selectOnly = args.contains("--select-only")
@@ -396,6 +398,21 @@ log("starting")
 
 let began = Date()
 var tries = 0
+
+// Every 15 minutes: close the Auction House and open it again on the Sell tab (the game's servers reset sometimes).
+// Positions checked in the game on 2026-12-12 (1920x1080).
+var reopenMinutes = 15.0
+var lastReopen = Date()
+let closeButton = CGPoint(x: 1727, y: 88)       // red X, top right of the Auction House
+let moreButton = CGPoint(x: 74, y: 778)         // MORE, in the left column
+let auctionTile = CGPoint(x: 789, y: 707)       // AUCTION HOUSE, inside MORE
+let sellTab = CGPoint(x: 504, y: 189)
+func reopenAuction() throws {
+    try click(closeButton, spread: 8);  pause(rnd(1.0, 1.3))
+    try click(moreButton, spread: 12);  pause(rnd(1.0, 1.3))
+    try click(auctionTile, spread: 25); pause(rnd(1.2, 1.5))
+    try click(sellTab, spread: 15);     pause(rnd(1.0, 1.3))
+}
 var unsure = 0      // tries in a row that ended without a clear answer
 
 // BLIND try: no screenshot, nothing is read. Click, type, press twice, wait for the form to clear.
@@ -529,12 +546,22 @@ func oneTry() throws -> String {   // "full", "unsure", or never returns (finish
     return "unsure-answer"
 }
 
+if reopenOnly {
+    do { try reopenAuction() } catch { finish("stopped before it finished.", sound: "Tink") }
+    finish("closed and opened the Auction House once.")
+}
+
 while true {
     if tries >= maxTries { finish("reached \(maxTries) tries without getting in.") }
     if Date().timeIntervalSince(began) > maxRunMinutes * 60 { finish("ran for \(Int(maxRunMinutes)) minutes without getting in.") }
     tries += 1
     var result = ""
     do {
+        if reopenMinutes > 0 && Date().timeIntervalSince(lastReopen) >= reopenMinutes * 60 {
+            try reopenAuction()
+            lastReopen = Date()
+            log("closed and opened the Auction House again")
+        }
         result = check ? try oneTry() : try blindTry()
     } catch let e as LeftRoblox {
         tries -= 1
