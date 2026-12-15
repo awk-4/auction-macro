@@ -1,3 +1,8 @@
+<p>
+  <img src="images/anime-pixel-legends.png" width="128" height="128" alt="Anime Pixel Legends">
+  <img src="images/app-icon.png" width="128" height="128" alt="Auction Macro">
+</p>
+
 # Auction Macro
 
 A small app for Mac and Windows that repeats the "put an item up for auction" steps in a Roblox game's Auction House until it gets in or you stop it.
