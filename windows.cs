@@ -14,6 +14,7 @@
 using System;
 using System.Diagnostics;
 using System.Drawing;
+using System.Drawing.Drawing2D;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Threading;
@@ -58,6 +59,7 @@ static class Native
     [DllImport("user32.dll")] public static extern IntPtr CallNextHookEx(IntPtr hook, int code, IntPtr wParam, IntPtr lParam);
     [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr window);
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr GetModuleHandle(string name);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr SendMessage(IntPtr window, uint message, IntPtr w, string text);
     [DllImport("dwmapi.dll")] public static extern int DwmSetWindowAttribute(IntPtr window, int what, ref int value, int size);
 
     // Is the Roblox game (not Studio) the window in front?
@@ -301,11 +303,48 @@ class DarkButton : Button
     protected override void OnPaint(PaintEventArgs e)
     {
         int shade = !Enabled ? 62 : down ? 80 : over ? 116 : 100;
-        e.Graphics.Clear(Color.FromArgb(shade, shade, shade));
-        if (Focused && ShowFocusCues)
-            using (Pen p = new Pen(Dark.Words)) e.Graphics.DrawRectangle(p, 1, 1, Width - 3, Height - 3);
+        e.Graphics.Clear(Dark.Back);
+        e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+        int d = Height * 12 / 28;       // rounded corners
+        using (GraphicsPath shape = new GraphicsPath())
+        {
+            shape.AddArc(0, 0, d, d, 180, 90);
+            shape.AddArc(Width - 1 - d, 0, d, d, 270, 90);
+            shape.AddArc(Width - 1 - d, Height - 1 - d, d, d, 0, 90);
+            shape.AddArc(0, Height - 1 - d, d, d, 90, 90);
+            shape.CloseFigure();
+            using (Brush fill = new SolidBrush(Color.FromArgb(shade, shade, shade))) e.Graphics.FillPath(fill, shape);
+            if (Focused && ShowFocusCues) using (Pen p = new Pen(Dark.Words)) e.Graphics.DrawPath(p, shape);
+        }
         TextRenderer.DrawText(e.Graphics, Text, Font, ClientRectangle, Enabled ? Color.White : Color.FromArgb(125, 125, 125),
             TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine);
+    }
+}
+
+// The frame around a text box: a thin edge with a brighter line under it.
+class BoxFrame : Panel
+{
+    public readonly TextBox Box = new TextBox();
+    public BoxFrame()
+    {
+        DoubleBuffered = true;
+        BackColor = Dark.Box;
+        Cursor = Cursors.IBeam;
+        Box.BorderStyle = BorderStyle.None;
+        Box.BackColor = Dark.Box;
+        Box.ForeColor = Dark.Words;
+        Controls.Add(Box);
+        MouseDown += delegate { Box.Focus(); Box.SelectionStart = Box.TextLength; Box.SelectionLength = 0; };
+    }
+    protected override void OnLayout(LayoutEventArgs e)
+    {
+        base.OnLayout(e);
+        Box.SetBounds(4, Math.Max(1, (Height - Box.Height) / 2), Width - 8, Box.Height);
+    }
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        using (Pen p = new Pen(Color.FromArgb(70, 70, 68))) e.Graphics.DrawRectangle(p, 0, 0, Width - 1, Height - 1);
+        using (Pen p = new Pen(Color.FromArgb(112, 112, 110))) e.Graphics.DrawLine(p, 0, Height - 1, Width, Height - 1);
     }
 }
 
@@ -334,32 +373,28 @@ class MainForm : Form
     {
         Label l = new Label();
         l.Text = label;
-        l.Location = new Point(20, y + 3);
+        l.Location = new Point(27, y + 2);
         l.AutoSize = true;
         Controls.Add(l);
-        TextBox box = new TextBox();
-        box.Location = new Point(150, y);
-        box.Width = 140;
+        BoxFrame frame = new BoxFrame();
+        frame.SetBounds(132, y, 223, 22);
+        TextBox box = frame.Box;
         box.Text = value;
         box.MaxLength = 12;
-        box.BackColor = Dark.Box;
-        box.ForeColor = Dark.Words;
-        box.BorderStyle = BorderStyle.FixedSingle;
         box.KeyPress += delegate(object s, KeyPressEventArgs e)
         {
             if (!char.IsControl(e.KeyChar) && !char.IsDigit(e.KeyChar)) e.Handled = true;   // digits only
         };
         box.TextChanged += delegate { Save(); };
-        Controls.Add(box);
+        Controls.Add(frame);
         return box;
     }
 
-    Button AddButton(string text, int x, int y, EventHandler click)
+    Button AddButton(string text, int x, int width, EventHandler click)
     {
         Button b = new DarkButton();
         b.Text = text;
-        b.Location = new Point(x, y);
-        b.Size = new Size(90, 30);
+        b.SetBounds(x, 228, width, 28);
         b.Click += click;
         Controls.Add(b);
         return b;
@@ -368,13 +403,14 @@ class MainForm : Form
     public MainForm()
     {
         theForm = this;
+        SuspendLayout();        // so everything is there when Windows sizes the window for 125% or 150% screens
         Text = "Auction Macro";
         BackColor = Dark.Back;
         ForeColor = Dark.Words;
-        Font = SystemFonts.MessageBoxFont;
+        Font = new Font(SystemFonts.MessageBoxFont.FontFamily, 9.75F);
         AutoScaleDimensions = new SizeF(96F, 96F);
         AutoScaleMode = AutoScaleMode.Dpi;
-        ClientSize = new Size(465, 270);
+        ClientSize = new Size(465, 336);
         FormBorderStyle = FormBorderStyle.FixedSingle;
         MaximizeBox = false;
         StartPosition = FormStartPosition.CenterScreen;
@@ -397,28 +433,28 @@ class MainForm : Form
         }
         catch { }
 
-        slotBox = AddRow("Slot", 20, slot);
-        startBox = AddRow("Starting price", 55, start);
-        buyBox = AddRow("Buy now price", 90, buy);
-        minutesBox = AddRow("Minutes", 125, minutes);
-        Label hint = new Label();
-        hint.Text = "0 = no buy now";
-        hint.ForeColor = Dark.Dim;
-        hint.AutoSize = true;
-        hint.Location = new Point(300, 93);
-        Controls.Add(hint);
+        slotBox = AddRow("Slot", 28, slot);
+        startBox = AddRow("Starting price", 76, start);
+        buyBox = AddRow("Buy now price", 124, buy);
+        minutesBox = AddRow("Minutes", 172, minutes);
+        // grey words inside the box while it is empty, also when the cursor is in it
+        buyBox.HandleCreated += delegate { Native.SendMessage(buyBox.Handle, 0x1501, new IntPtr(1), "0 = no buy now"); };
+        minutesBox.HandleCreated += delegate { Native.SendMessage(minutesBox.Handle, 0x1501, new IntPtr(1), "15, 30, 60 or 120"); };
 
-        onButton = AddButton("On", 20, 165, delegate { isOn = true; Save(); RefreshButtons(); });
-        offButton = AddButton("Off", 115, 165, delegate { isOn = false; Save(); RefreshButtons(); });
-        startButton = AddButton("Start", 230, 165, delegate { StartMacro(); });
-        stopButton = AddButton("Stop", 325, 165, delegate { StopMacro(); });
+        onButton = AddButton("On", 30, 38, delegate { isOn = true; Save(); RefreshButtons(); });
+        offButton = AddButton("Off", 83, 40, delegate { isOn = false; Save(); RefreshButtons(); });
+        startButton = AddButton("Start", 153, 50, delegate { StartMacro(); });
+        stopButton = AddButton("Stop", 218, 49, delegate { StopMacro(); });
 
         Label help = new Label();
         help.Text = "In Roblox, open the Auction House Sell tab, press ' or Start to start, Backspace or Stop to stop.";
         help.ForeColor = Dark.Dim;
-        help.Location = new Point(20, 210);
-        help.Size = new Size(425, 50);
-        Controls.Add(help);
+        help.AutoSize = false;
+        help.Dock = DockStyle.Fill;
+        Panel helpArea = new Panel();       // keeps the words inside the window on 125% and 150% screens
+        helpArea.SetBounds(27, 277, 405, 45);
+        helpArea.Controls.Add(help);
+        Controls.Add(helpArea);
 
         tray = new NotifyIcon();
         tray.Icon = Icon;
@@ -435,7 +471,9 @@ class MainForm : Form
         timer.Tick += delegate { RefreshButtons(); };
         timer.Start();
 
-        ActiveControl = null;
+        ResumeLayout(false);
+        PerformLayout();
+        Shown += delegate { ActiveControl = null; };     // open with nothing selected
         loading = false;
         RefreshButtons();
         InstallHook();
