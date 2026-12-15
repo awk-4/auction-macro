@@ -15,6 +15,8 @@ If Windows shows "Windows protected your PC", click More info, then Run anyway.
 
 ## Use
 
+<img src="images/app-window.png" width="465" alt="The Auction Macro window: Slot, Starting price, Buy now price, Minutes, and the On, Off, Start and Stop buttons">
+
 1. Fill in Slot (which square, counted left to right, top to bottom, 6 per row), Starting price, Buy now price (0 = no buy now) and Minutes (15, 30, 60 or 120).
 2. In Roblox, open the Auction House Sell tab.
 3. Press `'` or Start to start, Backspace or Stop to stop.
